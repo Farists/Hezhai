@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kantor AI Pribadi 3D ($0 Stack)</title>
+  <title>Kantor AI Hezhy</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -14,74 +14,114 @@
     }
     #app { width: 100vw; height: 100vh; position: relative; }
 
+    /* Gelembung landscape tetap (tidak berubah saat zoom in/out) */
     .ai-bubble {
+      width: 120px;
+      min-width: 120px;
+      max-width: 120px;
+      height: 64px;
+      min-height: 64px;
+      max-height: 64px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
       background: rgba(15, 23, 42, 0.90);
-      border: 1.5px solid #38bdf8;
+      border: 2px solid #38bdf8;
       border-radius: 12px;
-      padding: 5px 10px;
+      padding: 6px 8px;
       color: #f8fafc;
       font-size: 11px;
-      line-height: 1.3;
+      line-height: 1.2;
       text-align: center;
       pointer-events: none;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-      white-space: nowrap;
-      transform: translateY(-8px);
+      white-space: normal;
+      overflow: hidden;
+      transform: translateY(-10px);
     }
-    .ai-bubble .ai-name { font-weight: 700; font-size: 12px; display: block; }
+    .ai-bubble .ai-name { font-weight: 700; font-size: 11.5px; display: block; }
     .ai-bubble .ai-task { color: #cbd5e1; font-size: 10.5px; }
     .ai-bubble.offline { border-color: #64748b; opacity: 0.78; }
     .ai-bubble.coffee { border-color: #f59e0b; }
 
-    /* Tombol Hide/Show Menu (ramah HP) */
+    /* Tombol Menu Icon di pojok kiri atas */
     .toggle-btn {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      z-index: 35;
+      top: 14px;
+      left: 14px;
+      z-index: 40;
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       background: rgba(15, 23, 42, 0.92);
       color: #f8fafc;
       border: 1px solid #38bdf8;
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 12px;
-      font-weight: 600;
+      border-radius: 12px;
+      padding: 0;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
+    /* Menu Fullscreen Colorful */
     .hud-panel {
       position: fixed;
-      top: 52px;
-      left: 12px;
-      width: 310px;
-      max-width: calc(100vw - 24px);
-      max-height: calc(100vh - 64px);
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
       overflow-y: auto;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 14px;
-      padding: 14px;
-      z-index: 20;
-      transition: transform 0.2s ease, opacity 0.2s ease;
+      background: linear-gradient(135deg, rgba(49, 46, 129, 0.96) 0%, rgba(15, 23, 42, 0.96) 50%, rgba(88, 28, 135, 0.95) 100%);
+      backdrop-filter: blur(14px);
+      padding: 68px 20px 36px;
+      z-index: 30;
+      transition: opacity 0.2s ease, transform 0.2s ease;
     }
     .hud-panel.hidden {
-      transform: translateX(-115%);
+      transform: scale(0.98);
       opacity: 0;
       pointer-events: none;
     }
 
-    .hud-panel h1 { font-size: 15px; margin-bottom: 4px; }
-    .hud-sub { font-size: 11px; color: #94a3b8; margin-bottom: 10px; line-height: 1.4; }
-    .section-title {
-      font-size: 11.5px;
-      font-weight: 700;
-      color: #93c5fd;
-      margin: 10px 0 6px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+    .hud-panel h1 {
+      font-size: 19px;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #38bdf8, #c084fc, #fb7185, #fbbf24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 800;
     }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f472b6;
+      margin: 14px 0 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .ai-links-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+      padding-bottom: 16px;
+    }
+    .ai-link-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 10px;
+      border-radius: 10px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .ai-link-btn:hover { transform: translateY(-2px); opacity: 0.92; }
 
     .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
     button {
@@ -178,16 +218,18 @@
   <div id="app"></div>
   <div id="loading" class="loading-banner">Memuat aioffice.glb & ai_character.glb...</div>
 
-  <button id="btn-toggle-hud" class="toggle-btn">Sembunyikan Menu</button>
+  <button id="btn-toggle-hud" class="toggle-btn" aria-label="Menu">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </button>
 
-  <div id="hud-panel" class="hud-panel">
-    <h1>Kantor AI Pribadi (12 AI)</h1>
-    <p id="hud-info" class="hud-sub">Memuat daftar animasi...</p>
+  <div id="hud-panel" class="hud-panel hidden">
+    <h1>Kantor AI Hezhy</h1>
 
-    <div class="section-title">Kirim Tugas ke AI (Make)</div>
+    <div class="section-title">Beri Tugas</div>
     <div class="task-box">
       <select id="task-ai-select"></select>
-      <div id="task-sop-preview" class="sop-preview"></div>
       <textarea id="task-prompt-input" placeholder="Tulis perintah atau tugas untuk AI ini..."></textarea>
       <button id="btn-send-task" class="primary">Kirim Perintah</button>
       <button id="btn-copy-sop">Salin SOP + Perintah (Untuk Web AI)</button>
@@ -206,6 +248,9 @@
 
     <div class="section-title">Status Tiap AI</div>
     <div id="ai-list" class="ai-list"></div>
+
+    <div class="section-title">Buka Web / Aplikasi AI</div>
+    <div id="ai-links" class="ai-links-grid"></div>
   </div>
 
   <script type="importmap">
@@ -232,102 +277,108 @@
 
     const AI_ROSTER = [
       {
-        name: 'Perplexity', row: 2, div: 'Riset', color: '#3b82f6',
+        name: 'Perplexity', url: 'https://www.perplexity.ai', row: 2, div: 'Riset', color: '#3b82f6',
         task: 'Riset tren terbaru...', deskKey: '01_Perplexity',
         sop: 'SOP Riset (Perplexity): Cari data faktual terbaru beserta sumber tautan yang jelas. Jawab ringkas dalam poin terstruktur.'
       },
       {
-        name: 'NotebookLM', row: 3, div: 'Riset', color: '#2563eb',
+        name: 'NotebookLM', url: 'https://notebooklm.google.com', row: 3, div: 'Riset', color: '#2563eb',
         task: 'Merangkum PDF sumber', deskKey: '02_NotebookLM',
         sop: 'SOP Riset (NotebookLM): Jawab hanya berdasarkan dokumen sumber yang diunggah, sertakan kutipan bagian penting tanpa mengarang.'
       },
       {
-        name: 'Consensus', row: 4, div: 'Riset', color: '#60a5fa',
+        name: 'Consensus', url: 'https://consensus.app', row: 4, div: 'Riset', color: '#60a5fa',
         task: 'Cek jurnal ilmiah', deskKey: '03_Consensus',
         sop: 'SOP Riset (Consensus): Rangkum temuan berbasis bukti ilmiah dan sebutkan tingkat kesepakatan risetnya.'
       },
       {
-        name: 'ChatGPT', row: 5, div: 'Konten', color: '#10b981',
+        name: 'ChatGPT', url: 'https://chatgpt.com', row: 5, div: 'Konten', color: '#10b981',
         task: 'Menulis draf artikel', deskKey: '04_ChatGPT',
         sop: 'SOP Konten (ChatGPT): Buat draf awal yang kreatif, terstruktur, dan mudah dipahami dalam bahasa Indonesia natural.'
       },
       {
-        name: 'Gemini', row: 6, div: 'Konten', color: '#059669',
+        name: 'Gemini', url: 'https://gemini.google.com', row: 6, div: 'Konten', color: '#059669',
         task: 'Sinkronisasi Docs & Gmail', deskKey: '05_Gemini',
         sop: 'SOP Konten (Gemini): Rapikan materi agar siap masuk ke Google Docs/Sheets atau draf email profesional.'
       },
       {
-        name: 'Grox', row: 7, div: 'Konten', color: '#34d399',
+        name: 'Grox', url: 'https://groq.com', row: 7, div: 'Konten', color: '#34d399',
         task: 'Inferensi teks cepat', deskKey: '06_Groq',
         sop: 'SOP Konten (Grox): Berikan ringkasan kilat, ide judul, atau variasi kalimat singkat tanpa basa-basi.'
       },
       {
-        name: 'Claude', row: 8, div: 'Coding', color: '#8b5cf6',
+        name: 'Claude', url: 'https://claude.ai', row: 8, div: 'Coding', color: '#8b5cf6',
         task: 'Review arsitektur API', deskKey: '07_Claude',
         sop: 'SOP Coding (Claude): Bertindak sebagai Lead Architect. Tulis kode bersih, modular, aman dari bug, dan jelaskan bagian kritisnya.'
       },
       {
-        name: 'Copilot', row: 9, div: 'Coding', color: '#7c3aed',
+        name: 'Copilot', url: 'https://github.com/features/copilot', row: 9, div: 'Coding', color: '#7c3aed',
         task: 'Autocomplete fungsi', deskKey: '08_Copilot',
         sop: 'SOP Coding (Copilot): Berikan potongan fungsi siap pakai beserta tipe data dan penanganan error dasar.'
       },
       {
-        name: 'AI Studio', row: 10, div: 'Coding', color: '#a78bfa',
+        name: 'AI Studio', url: 'https://aistudio.google.com', row: 10, div: 'Coding', color: '#a78bfa',
         task: 'Uji prompt & API key', deskKey: '09_AIStudio',
         sop: 'SOP Coding & API (AI Studio): Berikan jawaban langsung ke inti solusi dalam format rapi siap diolah oleh otomasi Make/JSON.'
       },
       {
-        name: 'Canva', row: 11, div: 'Desain', color: '#f59e0b',
+        name: 'Canva', url: 'https://www.canva.com', row: 11, div: 'Desain', color: '#f59e0b',
         task: 'Layout poster sosmed', deskKey: '10_Canva',
         sop: 'SOP Desain (Canva): Susun konsep tata letak visual, palet warna, ukuran kanvas, dan teks headline singkat untuk poster/feed.'
       },
       {
-        name: 'Gamma', row: 12, div: 'Desain', color: '#d97706',
+        name: 'Gamma', url: 'https://gamma.app', row: 12, div: 'Desain', color: '#d97706',
         task: 'Membuat slide deck', deskKey: '11_Gamma',
         sop: 'SOP Presentasi (Gamma): Pecah materi menjadi kerangka slide (maksimal 8-10 slide) dengan judul tegas dan 3 poin per slide.'
       },
       {
-        name: 'ElevenLabs', row: 13, div: 'Audio', color: '#ec4899',
+        name: 'ElevenLabs', url: 'https://elevenlabs.io', row: 13, div: 'Audio', color: '#ec4899',
         task: 'Render voice-over', deskKey: '12_ElevenLabs',
         sop: 'SOP Audio (ElevenLabs): Tulis naskah voice-over dengan tanda baca jeda alami, intonasi ramah, dan durasi baca terukur.'
       }
     ];
 
-    // Toggle Hide/Show Menu
+    // Toggle Menu Icon (Fullscreen)
     const hudPanel = document.getElementById('hud-panel');
     const toggleBtn = document.getElementById('btn-toggle-hud');
+    const iconMenu = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>';
+    const iconClose = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
     toggleBtn.addEventListener('click', () => {
       const hidden = hudPanel.classList.toggle('hidden');
-      toggleBtn.textContent = hidden ? 'Tampilkan Menu' : 'Sembunyikan Menu';
+      toggleBtn.innerHTML = hidden ? iconMenu : iconClose;
     });
 
     // Isi dropdown Kirim Tugas & preview SOP
     const taskAiSelect = document.getElementById('task-ai-select');
-    const taskSopPreview = document.getElementById('task-sop-preview');
     const taskPromptInput = document.getElementById('task-prompt-input');
     const taskResultEl = document.getElementById('task-result');
 
+    const aiLinksEl = document.getElementById('ai-links');
     AI_ROSTER.forEach(ai => {
       const opt = document.createElement('option');
       opt.value = ai.name;
       opt.textContent = `${ai.name} (${ai.div} · Baris ${ai.row})`;
       taskAiSelect.appendChild(opt);
+
+      const linkBtn = document.createElement('a');
+      linkBtn.className = 'ai-link-btn';
+      linkBtn.href = ai.url;
+      linkBtn.target = '_blank';
+      linkBtn.rel = 'noopener noreferrer';
+      linkBtn.style.background = `linear-gradient(135deg, ${ai.color}, #1e293b)`;
+      linkBtn.textContent = `Buka ${ai.name}`;
+      aiLinksEl.appendChild(linkBtn);
     });
     // Default pilih AI Studio (yang sudah terhubung ke Make)
     taskAiSelect.value = 'AI Studio';
 
-    function updateSopPreview() {
-      const selected = AI_ROSTER.find(a => a.name === taskAiSelect.value) || AI_ROSTER[0];
-      taskSopPreview.textContent = selected.sop;
-    }
-    taskAiSelect.addEventListener('change', updateSopPreview);
-    updateSopPreview();
+
 
     const app = document.getElementById('app');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0f172a');
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 250);
     camera.position.set(11, 9.5, 11);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -349,11 +400,96 @@
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
     controls.saveState();
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+    scene.add(ambientLight);
     const sun = new THREE.DirectionalLight(0xffffff, 1.0);
     sun.position.set(8, 14, 8);
     sun.castShadow = true;
     scene.add(sun);
+
+    // Matahari & Bulan diperbesar dan diposisikan 2x lebih tinggi
+    const sunMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(3.4, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfde047 })
+    );
+    scene.add(sunMesh);
+
+    const moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(2.8, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
+    );
+    scene.add(moonMesh);
+
+    // Awan kotak gaya Minecraft memenuhi seluruh langit (2x lebih tinggi)
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.92 });
+    for (let c = 0; c < 28; c++) {
+      const cg = new THREE.Group();
+      const blocks = 2 + (c % 3);
+      for (let p = 0; p < blocks; p++) {
+        const bw = 4.5 + ((c + p) % 4) * 1.6;
+        const bd = 3.5 + ((c * 2 + p) % 3) * 1.4;
+        const block = new THREE.Mesh(new THREE.BoxGeometry(bw, 1.1, bd), cloudMat);
+        block.position.set((p - 1) * 2.4, (p % 2) * 0.45, ((p + c) % 2 - 0.5) * 1.8);
+        cg.add(block);
+      }
+      cg.position.set(-55 + (c % 7) * 18, 24 + (c % 4) * 2.5, -50 + Math.floor(c / 7) * 28);
+      scene.add(cg);
+      clouds.push(cg);
+    }
+
+    function updateSkyWIB() {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Jakarta',
+        hour: 'numeric',
+        minute: 'numeric',
+        hour12: false
+      }).formatToParts(new Date());
+      const hr = parseInt(parts.find(p => p.type === 'hour').value, 10) % 24;
+      const min = parseInt(parts.find(p => p.type === 'minute').value, 10);
+      const t = hr + min / 60;
+
+      let skyHex = '#0f172a';
+      let isDay = false;
+      if (t >= 5.5 && t < 10) {
+        skyHex = '#7dd3fc';
+        isDay = true;
+      } else if (t >= 10 && t < 16) {
+        skyHex = '#38bdf8';
+        isDay = true;
+      } else if (t >= 16 && t < 18.25) {
+        skyHex = '#fb923c';
+        isDay = true;
+      } else {
+        skyHex = '#0b1120';
+        isDay = false;
+      }
+
+      scene.background = new THREE.Color(skyHex);
+      if (isDay) {
+        const dayProg = Math.max(0, Math.min(1, (t - 6) / 12));
+        const angle = dayProg * Math.PI;
+        sunMesh.visible = true;
+        moonMesh.visible = false;
+        sunMesh.position.set(-Math.cos(angle) * 44, Math.sin(angle) * 32 + 12, -32);
+        sun.position.copy(sunMesh.position);
+        sun.intensity = t >= 16 ? 0.85 : 1.1;
+        ambientLight.intensity = 0.82;
+        cloudMat.color.set(t >= 16 ? '#fed7aa' : '#ffffff');
+      } else {
+        const nightHour = t >= 18 ? t - 18 : t + 6;
+        const angle = Math.max(0, Math.min(1, nightHour / 12)) * Math.PI;
+        sunMesh.visible = false;
+        moonMesh.visible = true;
+        moonMesh.position.set(-Math.cos(angle) * 44, Math.sin(angle) * 30 + 12, -32);
+        sun.position.copy(moonMesh.position);
+        sun.intensity = 0.45;
+        ambientLight.intensity = 0.55;
+        cloudMat.color.set('#64748b');
+      }
+    }
+    updateSkyWIB();
+    setInterval(updateSkyWIB, 30000);
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -524,9 +660,7 @@
         }
         spots.coffeeMachines = spots.coffeeMachines.slice(0, 2);
 
-        const loadedClips = charGltf.animations.map(c => c.name);
-        document.getElementById('hud-info').textContent =
-          `Animasi (${loadedClips.length}): ${loadedClips.join(', ') || 'Tidak ada'} | Kursi Coffee: ${spots.coffeeChairs.length} | Mesin Kopi: ${spots.coffeeMachines.length}`;
+
 
         const listEl = document.getElementById('ai-list');
         AI_ROSTER.forEach((info, idx) => {
@@ -555,7 +689,7 @@
           const bubbleDiv = document.createElement('div');
           bubbleDiv.className = 'ai-bubble';
           bubbleDiv.style.borderColor = info.color;
-          bubbleDiv.innerHTML = `<span class="ai-name">${info.name}</span><span class="ai-task">${info.task}</span>`;
+          bubbleDiv.innerHTML = `<span class="ai-name">${info.name}</span><span class="ai-task">Bekerja</span>`;
           const bubbleObj = new CSS2DObject(bubbleDiv);
           bubbleObj.position.set(0, 1.95, 0);
           clone.add(bubbleObj);
@@ -658,13 +792,13 @@
 
         if (state === 'typing_desk') {
           arrivalAnim = 'Typing';
-          taskSpan.textContent = customTask || agent.info.task;
+          taskSpan.textContent = 'Bekerja';
         } else if (state === 'break_desk') {
           arrivalAnim = 'Break_Sit';
-          taskSpan.textContent = 'Istirahat di kursi kerja';
+          taskSpan.textContent = 'Santai';
         } else {
           arrivalAnim = 'Sleep_Offline';
-          taskSpan.textContent = 'Offline (Zzz...)';
+          taskSpan.textContent = 'Tidur';
           agent.bubbleDiv.classList.add('offline');
         }
       } else if (state === 'drink_coffee') {
@@ -674,7 +808,7 @@
           dest = freeCm.pos.clone();
           destRotY = freeCm.rotY;
           arrivalAnim = 'Drink_Coffee';
-          taskSpan.textContent = 'Membuat & minum kopi';
+          taskSpan.textContent = 'Membuat Kopi';
           agent.bubbleDiv.classList.add('coffee');
         } else {
           return setAgentState(agent, 'break_coffee');
@@ -686,7 +820,7 @@
           dest = cs.pos.clone();
           destRotY = cs.rotY;
           arrivalAnim = state === 'sleep_coffee' ? 'Sleep_Offline' : 'Break_Sit';
-          taskSpan.textContent = state === 'sleep_coffee' ? 'Tertidur di area kopi' : 'Santai di kursi coffee';
+          taskSpan.textContent = state === 'sleep_coffee' ? 'Tidur' : 'Santai';
           if (state === 'sleep_coffee') agent.bubbleDiv.classList.add('offline');
           else agent.bubbleDiv.classList.add('coffee');
         } else {
@@ -699,7 +833,7 @@
           dest = ms.pos.clone();
           destRotY = ms.rotY;
           arrivalAnim = state === 'sleep_meeting' ? 'Sleep_Offline' : 'Break_Sit';
-          taskSpan.textContent = state === 'sleep_meeting' ? 'Tertidur di ruang rapat' : 'Diskusi di ruang rapat';
+          taskSpan.textContent = state === 'sleep_meeting' ? 'Tidur' : 'Rapat';
           if (state === 'sleep_meeting') agent.bubbleDiv.classList.add('offline');
         } else {
           return setAgentState(agent, 'break_desk');
@@ -744,6 +878,18 @@
         return;
       }
 
+      // Pembersih otomatis agar aman dari Enter, tanda kutip ganda ("), backslash, dan koma CSV
+      const cleanText = (str) => (str || '')
+        .replace(/\\/g, '/')
+        .replace(/"/g, "'")
+        .replace(/[\r\n\t]+/g, ' ')
+        .replace(/[\x00-\x1F\x7F]/g, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+
+      const safeLabel = cleanText(shortLabel).replace(/,/g, ' ');
+      const safePrompt = cleanText(`${aiInfo.sop} | Jawab dalam format Markdown (.md) yang rapi. | Tugas: ${rawPrompt}`);
+
       taskResultEl.textContent = `Mengirim perintah ke ${aiName} via Make...`;
       try {
         const res = await fetch(MAKE_WEBHOOK_URL, {
@@ -752,12 +898,32 @@
           body: JSON.stringify({
             ai_name: aiInfo.name,
             row: aiInfo.row,
-            task_label: shortLabel,
-            prompt: `${aiInfo.sop}\n\nTugas: ${rawPrompt}`
+            task_label: safeLabel,
+            prompt: safePrompt
           })
         });
-        const replyText = await res.text();
-        taskResultEl.textContent = replyText || `Tugas terkirim ke ${aiName}!`;
+        const rawReply = await res.text();
+        let mdText = rawReply || `Tugas terkirim ke ${aiName}!`;
+        try {
+          const parsed = JSON.parse(rawReply);
+          mdText = parsed.hasil || parsed.text || parsed.result || parsed.candidates?.[0]?.content?.parts?.[0]?.text || rawReply;
+        } catch {}
+
+        // Render Markdown sederhana + sediakan tombol Download .md
+        const escaped = mdText
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const htmlMd = escaped
+          .replace(/^### (.*)$/gm, '<strong>$1</strong>')
+          .replace(/^## (.*)$/gm, '<strong style="font-size:12.5px;color:#38bdf8;">$1</strong>')
+          .replace(/^# (.*)$/gm, '<strong style="font-size:13.5px;color:#c084fc;">$1</strong>')
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/`([^`]+)`/g, '<code style="background:#0f172a;padding:1px 4px;border-radius:4px;">$1</code>');
+
+        const blobUrl = URL.createObjectURL(new Blob([mdText], { type: 'text/markdown;charset=utf-8' }));
+        taskResultEl.innerHTML = `
+          <div style="margin-bottom:8px; line-height:1.45;">${htmlMd}</div>
+          <a href="${blobUrl}" download="jawaban_${aiName.replace(/\s+/g, '_')}.md" style="display:block; text-align:center; background:#10b981; color:#fff; padding:6px; border-radius:6px; text-decoration:none; font-weight:600;">Download .md</a>
+        `;
       } catch (err) {
         taskResultEl.textContent = `Gagal menghubungi Make: ${err.message}`;
       }
@@ -859,6 +1025,11 @@
             agent.mesh.rotation.y = Math.atan2(dir.x, dir.z);
           }
         }
+      });
+
+      clouds.forEach((cg, idx) => {
+        cg.position.x += dt * (0.45 + idx * 0.08);
+        if (cg.position.x > 60) cg.position.x = -60;
       });
 
       controls.update();
