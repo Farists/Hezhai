@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kantor AI Pribadi 3D ($0 Stack)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      overflow: hidden;
+    }
+    #app { width: 100vw; height: 100vh; position: relative; }
+
+    .ai-bubble {
+      background: rgba(15, 23, 42, 0.90);
+      border: 1.5px solid #38bdf8;
+      border-radius: 12px;
+      padding: 5px 10px;
+      color: #f8fafc;
+      font-size: 11px;
+      line-height: 1.3;
+      text-align: center;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+      transform: translateY(-8px);
+    }
+    .ai-bubble .ai-name { font-weight: 700; font-size: 12px; display: block; }
+    .ai-bubble .ai-task { color: #cbd5e1; font-size: 10.5px; }
+    .ai-bubble.offline { border-color: #64748b; opacity: 0.78; }
+    .ai-bubble.coffee { border-color: #f59e0b; }
+
+    .hud-panel {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      width: 300px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 14px;
+      z-index: 20;
+    }
+    .hud-panel h1 { font-size: 15px; margin-bottom: 4px; }
+    .hud-sub { font-size: 11px; color: #94a3b8; margin-bottom: 10px; line-height: 1.4; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+    button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+    .ai-list { display: flex; flex-direction: column; gap: 6px; }
+    .ai-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      background: rgba(30, 41, 59, 0.7);
+      padding: 6px 8px;
+      border-radius: 8px;
+      gap: 6px;
+    }
+    .ai-row select {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 2px 4px;
+      font-size: 11px;
+    }
+    .loading-banner {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #38bdf8;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      z-index: 30;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="loading" class="loading-banner">Memuat aioffice.glb & ai_character.glb...</div>
+
+  <div class="hud-panel">
+    <h1>Kantor AI Pribadi (12 AI)</h1>
+    <p id="hud-info" class="hud-sub">Memuat daftar animasi...</p>
+
+    <div class="btn-grid">
+      <button id="btn-auto" class="active">Simulasi Otomatis</button>
+      <button id="btn-work">Semua Kerja</button>
+      <button id="btn-coffee">Ke Mesin Kopi</button>
+      <button id="btn-meeting">Rapat / Break</button>
+      <button id="btn-offline">Semua Tidur</button>
+      <button id="btn-reset">Reset Kamera</button>
+    </div>
+
+    <div id="ai-list" class="ai-list"></div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.158.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+    import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+    const AI_ROSTER = [
+      { name: 'Perplexity', div: 'Riset', color: '#3b82f6', task: 'Riset tren terbaru...', deskKey: '01_Perplexity' },
+      { name: 'NotebookLM', div: 'Riset', color: '#2563eb', task: 'Merangkum PDF sumber', deskKey: '02_NotebookLM' },
+      { name: 'Consensus', div: 'Riset', color: '#60a5fa', task: 'Cek jurnal ilmiah', deskKey: '03_Consensus' },
+      { name: 'ChatGPT', div: 'Konten', color: '#10b981', task: 'Menulis draf artikel', deskKey: '04_ChatGPT' },
+      { name: 'Gemini', div: 'Konten', color: '#059669', task: 'Sinkronisasi Docs & Gmail', deskKey: '05_Gemini' },
+      { name: 'Grox', div: 'Konten', color: '#34d399', task: 'Inferensi teks cepat', deskKey: '06_Groq' },
+      { name: 'Claude', div: 'Coding', color: '#8b5cf6', task: 'Review arsitektur API', deskKey: '07_Claude' },
+      { name: 'Copilot', div: 'Coding', color: '#7c3aed', task: 'Autocomplete fungsi', deskKey: '08_Copilot' },
+      { name: 'AI Studio', div: 'Coding', color: '#a78bfa', task: 'Uji prompt & API key', deskKey: '09_AIStudio' },
+      { name: 'Canva', div: 'Desain', color: '#f59e0b', task: 'Layout poster sosmed', deskKey: '10_Canva' },
+      { name: 'Gamma', div: 'Desain', color: '#d97706', task: 'Membuat slide deck', deskKey: '11_Gamma' },
+      { name: 'ElevenLabs', div: 'Audio', color: '#ec4899', task: 'Render voice-over', deskKey: '12_ElevenLabs' }
+    ];
+
+    const app = document.getElementById('app');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0f172a');
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(11, 9.5, 11);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    app.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    app.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.8, 0);
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.saveState();
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+    sun.position.set(8, 14, 8);
+    sun.castShadow = true;
+    scene.add(sun);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const spots = {
+      desks: [],
+      coffeeChairs: [],
+      meetingChairs: [],
+      coffeeMachines: []
+    };
+    const agents = [];
+    let autoSim = true;
+
+    const loader = new GLTFLoader();
+
+    function getVisualCenter(obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      return center;
+    }
+
+    function angleToward(fromPos, targetPos) {
+      return Math.atan2(targetPos.x - fromPos.x, targetPos.z - fromPos.z);
+    }
+
+    function findNearestPos(pos, targetList, fallbackPos) {
+      let best = null;
+      let bestDist = Infinity;
+      targetList.forEach(t => {
+        const d = pos.distanceTo(t);
+        if (d < bestDist) {
+          bestDist = d;
+          best = t;
+        }
+      });
+      return best || fallbackPos;
+    }
+
+    function makeSeatPos(chairCenter, lookTarget) {
+      const dir = new THREE.Vector3(lookTarget.x - chairCenter.x, 0, lookTarget.z - chairCenter.z).normalize();
+      return new THREE.Vector3(chairCenter.x, -0.192, chairCenter.z).addScaledVector(dir, 0.26);
+    }
+
+    function releaseCurrentSpot(agent) {
+      if (agent.occupiedSpot && agent.occupiedSpot.occupant === agent.info.name) {
+        agent.occupiedSpot.occupant = null;
+      }
+      agent.occupiedSpot = null;
+    }
+
+    function claimFreeSpot(spotList, agentName, preferRandom = true) {
+      const free = spotList.filter(s => !s.occupant);
+      if (free.length === 0) return null;
+      const chosen = preferRandom ? free[Math.floor(Math.random() * free.length)] : free[0];
+      chosen.occupant = agentName;
+      return chosen;
+    }
+
+    function normName(str) {
+      return (str || '').toLowerCase().replace(/[\s_.-]+/g, '');
+    }
+
+    function findAction(actions, targetName) {
+      if (actions[targetName]) return actions[targetName];
+      const normTarget = normName(targetName);
+      const keys = Object.keys(actions);
+      const exactNorm = keys.find(k => normName(k) === normTarget);
+      if (exactNorm) return actions[exactNorm];
+      const prefixNorm = keys.find(k => normName(k).startsWith(normTarget));
+      if (prefixNorm) return actions[prefixNorm];
+      return null;
+    }
+
+    async function init() {
+      try {
+        const [officeGltf, charGltf] = await Promise.all([
+          loader.loadAsync('./aioffice.glb'),
+          loader.loadAsync('./ai_character.glb')
+        ]);
+
+        const office = officeGltf.scene;
+        scene.add(office);
+        office.updateMatrixWorld(true);
+
+        const deskTargets = [];
+        const coffeeTableCenters = [];
+        const meetingTableCenters = [];
+
+        office.traverse(obj => {
+          const n = obj.name || '';
+          if (n.includes('DeskTop') || n.includes('Monitor')) {
+            deskTargets.push(getVisualCenter(obj));
+          } else if (n.includes('Meja_Coffee_Bundar')) {
+            coffeeTableCenters.push(getVisualCenter(obj));
+          } else if (n.includes('Meja_Rapat')) {
+            meetingTableCenters.push(getVisualCenter(obj));
+          }
+        });
+
+        office.traverse(obj => {
+          const n = obj.name || '';
+
+          if (n.includes('Chair_Seat') && !n.includes('Rapat') && !n.includes('Coffee')) {
+            const pos = getVisualCenter(obj);
+            const lookTarget = findNearestPos(pos, deskTargets, new THREE.Vector3(pos.x, 0, pos.z - 1));
+            spots.desks.push({
+              name: n,
+              pos: makeSeatPos(pos, lookTarget),
+              rotY: angleToward(pos, lookTarget),
+              occupant: null
+            });
+          } else if (n.includes('Kursi_Rapat') && n.includes('Seat')) {
+            const pos = getVisualCenter(obj);
+            const tableCenter = findNearestPos(pos, meetingTableCenters, new THREE.Vector3(-4.2, 0, 2.8));
+            // Lurus tegak lurus menghadap meja rapat (tanpa serong)
+            const straightLook = new THREE.Vector3(pos.x, 0, tableCenter.z);
+            const rotY = pos.z < tableCenter.z ? 0 : Math.PI;
+            spots.meetingChairs.push({
+              name: n,
+              pos: makeSeatPos(pos, straightLook),
+              rotY,
+              occupant: null
+            });
+          } else if (n.includes('Kursi_Coffee') && n.includes('Seat')) {
+            const pos = getVisualCenter(obj);
+            const lookTarget = findNearestPos(pos, coffeeTableCenters, new THREE.Vector3(4.6, 0, 2.6));
+            spots.coffeeChairs.push({
+              name: n,
+              pos: makeSeatPos(pos, lookTarget),
+              rotY: angleToward(pos, lookTarget),
+              occupant: null
+            });
+          } else if (n.includes('CM_Body')) {
+            const pos = getVisualCenter(obj);
+            const quat = new THREE.Quaternion();
+            obj.getWorldQuaternion(quat);
+            const frontDir = new THREE.Vector3(0, 0, 1).applyQuaternion(quat).setY(0).normalize();
+            const sideDir = new THREE.Vector3(1, 0, 0).applyQuaternion(quat).setY(0).normalize();
+            const standPos = pos.clone().addScaledVector(frontDir, 0.42);
+            standPos.y = 0;
+            spots.coffeeMachines.push({
+              name: n,
+              pos: standPos,
+              sideDir,
+              rotY: angleToward(standPos, pos),
+              occupant: null
+            });
+          }
+        });
+
+        // Pastikan tepat ada 2 pos di depan Mesin Kopi 1 dan Mesin Kopi 2
+        if (spots.coffeeMachines.length === 0) {
+          spots.coffeeMachines.push({
+            name: 'Mesin_Kopi_1',
+            pos: new THREE.Vector3(3.6, 0, -4.85),
+            rotY: Math.PI,
+            occupant: null
+          });
+        }
+        if (spots.coffeeMachines.length === 1) {
+          const m1 = spots.coffeeMachines[0];
+          const side = m1.sideDir || new THREE.Vector3(1, 0, 0);
+          const pos2 = m1.pos.clone().addScaledVector(side, -0.65);
+          pos2.y = 0;
+          spots.coffeeMachines.push({
+            name: 'Mesin_Kopi_2',
+            pos: pos2,
+            rotY: m1.rotY,
+            occupant: null
+          });
+        }
+        // Batasi maksimal 2 pos mesin kopi
+        spots.coffeeMachines = spots.coffeeMachines.slice(0, 2);
+
+        const loadedClips = charGltf.animations.map(c => c.name);
+        document.getElementById('hud-info').textContent =
+          `Animasi (${loadedClips.length}): ${loadedClips.join(', ') || 'Tidak ada'} | Kursi Coffee: ${spots.coffeeChairs.length} | Pos Mesin Kopi: ${spots.coffeeMachines.length}`;
+
+        const listEl = document.getElementById('ai-list');
+        AI_ROSTER.forEach((info, idx) => {
+          const clone = SkeletonUtils.clone(charGltf.scene);
+          clone.traverse(child => {
+            if (child.isMesh && child.material) {
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              const newMats = mats.map(m => {
+                if (m.name && m.name.includes('Mat_Bot_Suit')) {
+                  const clonedMat = m.clone();
+                  clonedMat.color.set(info.color);
+                  return clonedMat;
+                }
+                return m;
+              });
+              child.material = Array.isArray(child.material) ? newMats : newMats[0];
+            }
+          });
+
+          const mixer = new THREE.AnimationMixer(clone);
+          const actions = {};
+          charGltf.animations.forEach(clip => {
+            actions[clip.name] = mixer.clipAction(clip);
+          });
+
+          const bubbleDiv = document.createElement('div');
+          bubbleDiv.className = 'ai-bubble';
+          bubbleDiv.style.borderColor = info.color;
+          bubbleDiv.innerHTML = `<span class="ai-name">${info.name}</span><span class="ai-task">${info.task}</span>`;
+          const bubbleObj = new CSS2DObject(bubbleDiv);
+          bubbleObj.position.set(0, 1.95, 0);
+          clone.add(bubbleObj);
+
+          const deskSpot =
+            spots.desks.find(d => d.name.includes(info.deskKey) && !d.occupant) ||
+            spots.desks.find(d => !d.occupant) || {
+              name: `Fallback_${idx}`,
+              pos: new THREE.Vector3(-5 + (idx % 6) * 2, -0.192, idx < 6 ? -3.5 : -1.0),
+              rotY: Math.PI,
+              occupant: null
+            };
+          deskSpot.occupant = info.name;
+
+          clone.position.copy(deskSpot.pos);
+          clone.rotation.y = deskSpot.rotY;
+          scene.add(clone);
+
+          const agent = {
+            info,
+            mesh: clone,
+            mixer,
+            actions,
+            currentAction: null,
+            bubbleDiv,
+            deskSpot,
+            occupiedSpot: deskSpot,
+            targetPos: deskSpot.pos.clone(),
+            targetRotY: deskSpot.rotY,
+            arrivalAnim: 'Typing',
+            state: 'typing_desk',
+            isWalking: false
+          };
+
+          playAnim(agent, 'Typing');
+          agents.push(agent);
+
+          const row = document.createElement('div');
+          row.className = 'ai-row';
+          row.innerHTML = `<span style="color:${info.color};font-weight:600;">${info.name}</span>`;
+          const sel = document.createElement('select');
+          [
+            ['typing_desk', 'Kerja (Meja)'],
+            ['break_desk', 'Santai (Meja)'],
+            ['sleep_desk', 'Tidur (Meja)'],
+            ['drink_coffee', 'Minum Kopi'],
+            ['break_coffee', 'Santai (Coffee)'],
+            ['sleep_coffee', 'Tidur (Coffee)'],
+            ['break_meeting', 'Rapat (Break)'],
+            ['sleep_meeting', 'Tidur (Rapat)']
+          ].forEach(([val, label]) => {
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = label;
+            sel.appendChild(opt);
+          });
+          sel.addEventListener('change', () => {
+            autoSim = false;
+            document.getElementById('btn-auto').classList.remove('active');
+            setAgentState(agent, sel.value);
+          });
+          agent.selectEl = sel;
+          row.appendChild(sel);
+          listEl.appendChild(row);
+        });
+
+        document.getElementById('loading').style.display = 'none';
+      } catch (err) {
+        document.getElementById('loading').textContent =
+          'Gagal memuat .glb. Pastikan aioffice.glb & ai_character.glb ada di folder yang sama.';
+        console.error(err);
+      }
+    }
+
+    function playAnim(agent, animName) {
+      const next = findAction(agent.actions, animName);
+      if (!next || agent.currentAction === next) return;
+      if (agent.currentAction) agent.currentAction.fadeOut(0.22);
+      next.reset().fadeIn(0.22).play();
+      agent.currentAction = next;
+    }
+
+    window.setAgentState = function(agent, state, customTask = null) {
+      agent.state = state;
+      if (agent.selectEl) agent.selectEl.value = state;
+      const taskSpan = agent.bubbleDiv.querySelector('.ai-task');
+      agent.bubbleDiv.classList.remove('offline', 'coffee');
+
+      releaseCurrentSpot(agent);
+
+      let dest = agent.deskSpot.pos.clone();
+      let destRotY = agent.deskSpot.rotY;
+      let arrivalAnim = 'Typing';
+
+      if (state === 'typing_desk' || state === 'break_desk' || state === 'sleep_desk') {
+        agent.deskSpot.occupant = agent.info.name;
+        agent.occupiedSpot = agent.deskSpot;
+        dest = agent.deskSpot.pos.clone();
+        destRotY = agent.deskSpot.rotY;
+
+        if (state === 'typing_desk') {
+          arrivalAnim = 'Typing';
+          taskSpan.textContent = customTask || agent.info.task;
+        } else if (state === 'break_desk') {
+          arrivalAnim = 'Break_Sit';
+          taskSpan.textContent = 'Istirahat di kursi kerja';
+        } else {
+          arrivalAnim = 'Sleep_Offline';
+          taskSpan.textContent = 'Offline (Zzz...)';
+          agent.bubbleDiv.classList.add('offline');
+        }
+      } else if (state === 'drink_coffee') {
+        // Maksimal 2 orang di 2 pos depan mesin kopi 1 & 2
+        const freeCm = claimFreeSpot(spots.coffeeMachines, agent.info.name, false);
+        if (freeCm) {
+          agent.occupiedSpot = freeCm;
+          dest = freeCm.pos.clone();
+          destRotY = freeCm.rotY;
+          arrivalAnim = 'Drink_Coffee';
+          taskSpan.textContent = 'Membuat & minum kopi';
+          agent.bubbleDiv.classList.add('coffee');
+        } else {
+          // Jika kedua mesin kopi sudah terisi (max 2), alihkan ke kursi coffee atau meja kerja
+          return setAgentState(agent, 'break_coffee');
+        }
+      } else if (state === 'break_coffee' || state === 'sleep_coffee') {
+        const cs = claimFreeSpot(spots.coffeeChairs, agent.info.name, true);
+        if (cs) {
+          agent.occupiedSpot = cs;
+          dest = cs.pos.clone();
+          destRotY = cs.rotY;
+          arrivalAnim = state === 'sleep_coffee' ? 'Sleep_Offline' : 'Break_Sit';
+          taskSpan.textContent = state === 'sleep_coffee' ? 'Tertidur di area kopi' : 'Santai di kursi coffee';
+          if (state === 'sleep_coffee') agent.bubbleDiv.classList.add('offline');
+          else agent.bubbleDiv.classList.add('coffee');
+        } else {
+          return setAgentState(agent, 'break_desk');
+        }
+      } else if (state === 'break_meeting' || state === 'sleep_meeting') {
+        const ms = claimFreeSpot(spots.meetingChairs, agent.info.name, true);
+        if (ms) {
+          agent.occupiedSpot = ms;
+          dest = ms.pos.clone();
+          destRotY = ms.rotY;
+          arrivalAnim = state === 'sleep_meeting' ? 'Sleep_Offline' : 'Break_Sit';
+          taskSpan.textContent = state === 'sleep_meeting' ? 'Tertidur di ruang rapat' : 'Diskusi di ruang rapat';
+          if (state === 'sleep_meeting') agent.bubbleDiv.classList.add('offline');
+        } else {
+          return setAgentState(agent, 'break_desk');
+        }
+      }
+
+      agent.targetPos.copy(dest);
+      agent.targetRotY = destRotY;
+      agent.arrivalAnim = arrivalAnim;
+
+      const horizDist = Math.hypot(agent.mesh.position.x - dest.x, agent.mesh.position.z - dest.z);
+      if (horizDist > 0.15) {
+        agent.isWalking = true;
+        agent.mesh.position.y = 0; // Kaki menapak lantai saat berjalan
+        playAnim(agent, 'Walk');
+      } else {
+        agent.isWalking = false;
+        agent.mesh.position.copy(dest);
+        agent.mesh.rotation.y = destRotY;
+        playAnim(agent, arrivalAnim);
+      }
+    };
+
+    document.getElementById('btn-auto').addEventListener('click', (e) => {
+      autoSim = !autoSim;
+      e.target.classList.toggle('active', autoSim);
+    });
+    document.getElementById('btn-work').addEventListener('click', () => {
+      autoSim = false;
+      document.getElementById('btn-auto').classList.remove('active');
+      agents.forEach(a => setAgentState(a, 'typing_desk'));
+    });
+    document.getElementById('btn-coffee').addEventListener('click', () => {
+      autoSim = false;
+      document.getElementById('btn-auto').classList.remove('active');
+      agents.forEach((a, i) => {
+        if (i < 2) setAgentState(a, 'drink_coffee');
+        else if (i < 10) setAgentState(a, 'break_coffee');
+        else setAgentState(a, 'break_desk');
+      });
+    });
+    document.getElementById('btn-meeting').addEventListener('click', () => {
+      autoSim = false;
+      document.getElementById('btn-auto').classList.remove('active');
+      agents.forEach((a, i) => setAgentState(a, i < 8 ? 'break_meeting' : 'break_desk'));
+    });
+    document.getElementById('btn-offline').addEventListener('click', () => {
+      autoSim = false;
+      document.getElementById('btn-auto').classList.remove('active');
+      agents.forEach(a => setAgentState(a, 'sleep_desk'));
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => controls.reset());
+
+    setInterval(() => {
+      if (!autoSim || agents.length === 0) return;
+      const randomAgent = agents[Math.floor(Math.random() * agents.length)];
+      const states = ['typing_desk', 'typing_desk', 'break_desk', 'drink_coffee', 'break_coffee', 'break_meeting', 'sleep_desk'];
+      setAgentState(randomAgent, states[Math.floor(Math.random() * states.length)]);
+    }, 6500);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      agents.forEach(agent => {
+        agent.mixer.update(dt);
+        if (agent.isWalking) {
+          const dir = new THREE.Vector3(agent.targetPos.x - agent.mesh.position.x, 0, agent.targetPos.z - agent.mesh.position.z);
+          const dist = dir.length();
+          if (dist < 0.12) {
+            agent.mesh.position.copy(agent.targetPos);
+            agent.mesh.rotation.y = agent.targetRotY;
+            agent.isWalking = false;
+            playAnim(agent, agent.arrivalAnim);
+          } else {
+            dir.normalize();
+            agent.mesh.position.addScaledVector(dir, dt * 1.9);
+            agent.mesh.position.y = 0; // Pastikan kaki selalu di permukaan lantai saat berjalan
+            agent.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+          }
+        }
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+
+    const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRjELii1rDophGTDYPg7FE4K_nBuyMQNmW6UCcct9Wx2Ua_eQ5K1I0iUqCvqXw1BeAOO-HaxfiIiMeL/pubhtml';
+
+async function syncFromGoogleSheets() {
+  if (!SHEET_CSV_URL.startsWith('http') || agents.length === 0) return;
+  try {
+    const res = await fetch(`${SHEET_CSV_URL}&t=${Date.now()}`);
+    const text = await res.text();
+    const lines = text.trim().split('\n').slice(1); // Lewati header
+
+    lines.forEach(line => {
+      const [aiName, state, task] = line.split(',').map(s => s.replace(/^"|"$/g, '').trim());
+      const agent = agents.find(a => a.info.name.toLowerCase() === (aiName || '').toLowerCase());
+      if (agent && state && (agent.state !== state || task)) {
+        autoSim = false;
+        document.getElementById('btn-auto').classList.remove('active');
+        setAgentState(agent, state, task || null);
+      }
+    });
+  } catch (err) {
+    console.warn('Gagal sinkron Google Sheets:', err);
+  }
+}
+
+// Cek pembaruan status dari Google Sheets setiap 5 detik
+setInterval(syncFromGoogleSheets, 5000);
+
+    init();
+    animate();
+  </script>
+</body>
+</html>
