@@ -33,23 +33,57 @@
     .ai-bubble.offline { border-color: #64748b; opacity: 0.78; }
     .ai-bubble.coffee { border-color: #f59e0b; }
 
+    /* Tombol Hide/Show Menu (ramah HP) */
+    .toggle-btn {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 35;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid #38bdf8;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
     .hud-panel {
       position: fixed;
-      top: 14px;
-      left: 14px;
-      width: 300px;
-      max-height: calc(100vh - 28px);
+      top: 52px;
+      left: 12px;
+      width: 310px;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 64px);
       overflow-y: auto;
-      background: rgba(15, 23, 42, 0.90);
+      background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 14px;
       padding: 14px;
       z-index: 20;
+      transition: transform 0.2s ease, opacity 0.2s ease;
     }
+    .hud-panel.hidden {
+      transform: translateX(-115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
     .hud-panel h1 { font-size: 15px; margin-bottom: 4px; }
     .hud-sub { font-size: 11px; color: #94a3b8; margin-bottom: 10px; line-height: 1.4; }
-    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #93c5fd;
+      margin: 10px 0 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
     button {
       background: #1e293b;
       color: #e2e8f0;
@@ -62,6 +96,51 @@
     }
     button:hover { background: #334155; }
     button.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: 600; width: 100%; }
+
+    /* Kotak Kirim Tugas ke Make */
+    .task-box {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .task-box select, .task-box textarea {
+      width: 100%;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    .task-box textarea { resize: vertical; min-height: 58px; }
+    .sop-preview {
+      font-size: 10.5px;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.65);
+      padding: 6px 8px;
+      border-radius: 6px;
+      line-height: 1.35;
+    }
+    .task-result {
+      font-size: 11px;
+      color: #e2e8f0;
+      background: rgba(2, 132, 199, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 7px 8px;
+      display: none;
+      white-space: pre-wrap;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+
     .ai-list { display: flex; flex-direction: column; gap: 6px; }
     .ai-row {
       display: flex;
@@ -99,10 +178,23 @@
   <div id="app"></div>
   <div id="loading" class="loading-banner">Memuat aioffice.glb & ai_character.glb...</div>
 
-  <div class="hud-panel">
+  <button id="btn-toggle-hud" class="toggle-btn">Sembunyikan Menu</button>
+
+  <div id="hud-panel" class="hud-panel">
     <h1>Kantor AI Pribadi (12 AI)</h1>
     <p id="hud-info" class="hud-sub">Memuat daftar animasi...</p>
 
+    <div class="section-title">Kirim Tugas ke AI (Make)</div>
+    <div class="task-box">
+      <select id="task-ai-select"></select>
+      <div id="task-sop-preview" class="sop-preview"></div>
+      <textarea id="task-prompt-input" placeholder="Tulis perintah atau tugas untuk AI ini..."></textarea>
+      <button id="btn-send-task" class="primary">Kirim Perintah</button>
+      <button id="btn-copy-sop">Salin SOP + Perintah (Untuk Web AI)</button>
+      <div id="task-result" class="task-result"></div>
+    </div>
+
+    <div class="section-title">Kontrol Kantor</div>
     <div class="btn-grid">
       <button id="btn-auto" class="active">Simulasi Otomatis</button>
       <button id="btn-work">Semua Kerja</button>
@@ -112,6 +204,7 @@
       <button id="btn-reset">Reset Kamera</button>
     </div>
 
+    <div class="section-title">Status Tiap AI</div>
     <div id="ai-list" class="ai-list"></div>
   </div>
 
@@ -131,20 +224,104 @@
     import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
     import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
+    // === KONFIGURASI KONEKSI GRATIS ($0) ===
+    // 1. Tempelkan link CSV dari Google Sheets (File -> Share -> Publish to web -> CSV)
+    const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRjELii1rDophGTDYPg7FE4K_nBuyMQNmW6UCcct9Wx2Ua_eQ5K1I0iUqCvqXw1BeAOO-HaxfiIiMeL/pubhtml';
+    // 2. Tempelkan link Custom Webhook dari Make (jika ingin kirim tugas langsung dari Web 3D)
+    const MAKE_WEBHOOK_URL = 'https://hook.eu1.make.com/hv95cs5uvpsrt3odqs4dlofkvso48dr7';
+
     const AI_ROSTER = [
-      { name: 'Perplexity', div: 'Riset', color: '#3b82f6', task: 'Riset tren terbaru...', deskKey: '01_Perplexity' },
-      { name: 'NotebookLM', div: 'Riset', color: '#2563eb', task: 'Merangkum PDF sumber', deskKey: '02_NotebookLM' },
-      { name: 'Consensus', div: 'Riset', color: '#60a5fa', task: 'Cek jurnal ilmiah', deskKey: '03_Consensus' },
-      { name: 'ChatGPT', div: 'Konten', color: '#10b981', task: 'Menulis draf artikel', deskKey: '04_ChatGPT' },
-      { name: 'Gemini', div: 'Konten', color: '#059669', task: 'Sinkronisasi Docs & Gmail', deskKey: '05_Gemini' },
-      { name: 'Grox', div: 'Konten', color: '#34d399', task: 'Inferensi teks cepat', deskKey: '06_Groq' },
-      { name: 'Claude', div: 'Coding', color: '#8b5cf6', task: 'Review arsitektur API', deskKey: '07_Claude' },
-      { name: 'Copilot', div: 'Coding', color: '#7c3aed', task: 'Autocomplete fungsi', deskKey: '08_Copilot' },
-      { name: 'AI Studio', div: 'Coding', color: '#a78bfa', task: 'Uji prompt & API key', deskKey: '09_AIStudio' },
-      { name: 'Canva', div: 'Desain', color: '#f59e0b', task: 'Layout poster sosmed', deskKey: '10_Canva' },
-      { name: 'Gamma', div: 'Desain', color: '#d97706', task: 'Membuat slide deck', deskKey: '11_Gamma' },
-      { name: 'ElevenLabs', div: 'Audio', color: '#ec4899', task: 'Render voice-over', deskKey: '12_ElevenLabs' }
+      {
+        name: 'Perplexity', row: 2, div: 'Riset', color: '#3b82f6',
+        task: 'Riset tren terbaru...', deskKey: '01_Perplexity',
+        sop: 'SOP Riset (Perplexity): Cari data faktual terbaru beserta sumber tautan yang jelas. Jawab ringkas dalam poin terstruktur.'
+      },
+      {
+        name: 'NotebookLM', row: 3, div: 'Riset', color: '#2563eb',
+        task: 'Merangkum PDF sumber', deskKey: '02_NotebookLM',
+        sop: 'SOP Riset (NotebookLM): Jawab hanya berdasarkan dokumen sumber yang diunggah, sertakan kutipan bagian penting tanpa mengarang.'
+      },
+      {
+        name: 'Consensus', row: 4, div: 'Riset', color: '#60a5fa',
+        task: 'Cek jurnal ilmiah', deskKey: '03_Consensus',
+        sop: 'SOP Riset (Consensus): Rangkum temuan berbasis bukti ilmiah dan sebutkan tingkat kesepakatan risetnya.'
+      },
+      {
+        name: 'ChatGPT', row: 5, div: 'Konten', color: '#10b981',
+        task: 'Menulis draf artikel', deskKey: '04_ChatGPT',
+        sop: 'SOP Konten (ChatGPT): Buat draf awal yang kreatif, terstruktur, dan mudah dipahami dalam bahasa Indonesia natural.'
+      },
+      {
+        name: 'Gemini', row: 6, div: 'Konten', color: '#059669',
+        task: 'Sinkronisasi Docs & Gmail', deskKey: '05_Gemini',
+        sop: 'SOP Konten (Gemini): Rapikan materi agar siap masuk ke Google Docs/Sheets atau draf email profesional.'
+      },
+      {
+        name: 'Grox', row: 7, div: 'Konten', color: '#34d399',
+        task: 'Inferensi teks cepat', deskKey: '06_Groq',
+        sop: 'SOP Konten (Grox): Berikan ringkasan kilat, ide judul, atau variasi kalimat singkat tanpa basa-basi.'
+      },
+      {
+        name: 'Claude', row: 8, div: 'Coding', color: '#8b5cf6',
+        task: 'Review arsitektur API', deskKey: '07_Claude',
+        sop: 'SOP Coding (Claude): Bertindak sebagai Lead Architect. Tulis kode bersih, modular, aman dari bug, dan jelaskan bagian kritisnya.'
+      },
+      {
+        name: 'Copilot', row: 9, div: 'Coding', color: '#7c3aed',
+        task: 'Autocomplete fungsi', deskKey: '08_Copilot',
+        sop: 'SOP Coding (Copilot): Berikan potongan fungsi siap pakai beserta tipe data dan penanganan error dasar.'
+      },
+      {
+        name: 'AI Studio', row: 10, div: 'Coding', color: '#a78bfa',
+        task: 'Uji prompt & API key', deskKey: '09_AIStudio',
+        sop: 'SOP Coding & API (AI Studio): Berikan jawaban langsung ke inti solusi dalam format rapi siap diolah oleh otomasi Make/JSON.'
+      },
+      {
+        name: 'Canva', row: 11, div: 'Desain', color: '#f59e0b',
+        task: 'Layout poster sosmed', deskKey: '10_Canva',
+        sop: 'SOP Desain (Canva): Susun konsep tata letak visual, palet warna, ukuran kanvas, dan teks headline singkat untuk poster/feed.'
+      },
+      {
+        name: 'Gamma', row: 12, div: 'Desain', color: '#d97706',
+        task: 'Membuat slide deck', deskKey: '11_Gamma',
+        sop: 'SOP Presentasi (Gamma): Pecah materi menjadi kerangka slide (maksimal 8-10 slide) dengan judul tegas dan 3 poin per slide.'
+      },
+      {
+        name: 'ElevenLabs', row: 13, div: 'Audio', color: '#ec4899',
+        task: 'Render voice-over', deskKey: '12_ElevenLabs',
+        sop: 'SOP Audio (ElevenLabs): Tulis naskah voice-over dengan tanda baca jeda alami, intonasi ramah, dan durasi baca terukur.'
+      }
     ];
+
+    // Toggle Hide/Show Menu
+    const hudPanel = document.getElementById('hud-panel');
+    const toggleBtn = document.getElementById('btn-toggle-hud');
+    toggleBtn.addEventListener('click', () => {
+      const hidden = hudPanel.classList.toggle('hidden');
+      toggleBtn.textContent = hidden ? 'Tampilkan Menu' : 'Sembunyikan Menu';
+    });
+
+    // Isi dropdown Kirim Tugas & preview SOP
+    const taskAiSelect = document.getElementById('task-ai-select');
+    const taskSopPreview = document.getElementById('task-sop-preview');
+    const taskPromptInput = document.getElementById('task-prompt-input');
+    const taskResultEl = document.getElementById('task-result');
+
+    AI_ROSTER.forEach(ai => {
+      const opt = document.createElement('option');
+      opt.value = ai.name;
+      opt.textContent = `${ai.name} (${ai.div} · Baris ${ai.row})`;
+      taskAiSelect.appendChild(opt);
+    });
+    // Default pilih AI Studio (yang sudah terhubung ke Make)
+    taskAiSelect.value = 'AI Studio';
+
+    function updateSopPreview() {
+      const selected = AI_ROSTER.find(a => a.name === taskAiSelect.value) || AI_ROSTER[0];
+      taskSopPreview.textContent = selected.sop;
+    }
+    taskAiSelect.addEventListener('change', updateSopPreview);
+    updateSopPreview();
 
     const app = document.getElementById('app');
     const scene = new THREE.Scene();
@@ -185,15 +362,9 @@
       labelRenderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    const spots = {
-      desks: [],
-      coffeeChairs: [],
-      meetingChairs: [],
-      coffeeMachines: []
-    };
+    const spots = { desks: [], coffeeChairs: [], meetingChairs: [], coffeeMachines: [] };
     const agents = [];
     let autoSim = true;
-
     const loader = new GLTFLoader();
 
     function getVisualCenter(obj) {
@@ -296,7 +467,6 @@
           } else if (n.includes('Kursi_Rapat') && n.includes('Seat')) {
             const pos = getVisualCenter(obj);
             const tableCenter = findNearestPos(pos, meetingTableCenters, new THREE.Vector3(-4.2, 0, 2.8));
-            // Lurus tegak lurus menghadap meja rapat (tanpa serong)
             const straightLook = new THREE.Vector3(pos.x, 0, tableCenter.z);
             const rotY = pos.z < tableCenter.z ? 0 : Math.PI;
             spots.meetingChairs.push({
@@ -332,7 +502,6 @@
           }
         });
 
-        // Pastikan tepat ada 2 pos di depan Mesin Kopi 1 dan Mesin Kopi 2
         if (spots.coffeeMachines.length === 0) {
           spots.coffeeMachines.push({
             name: 'Mesin_Kopi_1',
@@ -344,7 +513,7 @@
         if (spots.coffeeMachines.length === 1) {
           const m1 = spots.coffeeMachines[0];
           const side = m1.sideDir || new THREE.Vector3(1, 0, 0);
-          const pos2 = m1.pos.clone().addScaledVector(side, -0.65);
+          const pos2 = m1.pos.clone().addScaledVector(side, 0.85);
           pos2.y = 0;
           spots.coffeeMachines.push({
             name: 'Mesin_Kopi_2',
@@ -353,12 +522,11 @@
             occupant: null
           });
         }
-        // Batasi maksimal 2 pos mesin kopi
         spots.coffeeMachines = spots.coffeeMachines.slice(0, 2);
 
         const loadedClips = charGltf.animations.map(c => c.name);
         document.getElementById('hud-info').textContent =
-          `Animasi (${loadedClips.length}): ${loadedClips.join(', ') || 'Tidak ada'} | Kursi Coffee: ${spots.coffeeChairs.length} | Pos Mesin Kopi: ${spots.coffeeMachines.length}`;
+          `Animasi (${loadedClips.length}): ${loadedClips.join(', ') || 'Tidak ada'} | Kursi Coffee: ${spots.coffeeChairs.length} | Mesin Kopi: ${spots.coffeeMachines.length}`;
 
         const listEl = document.getElementById('ai-list');
         AI_ROSTER.forEach((info, idx) => {
@@ -500,7 +668,6 @@
           agent.bubbleDiv.classList.add('offline');
         }
       } else if (state === 'drink_coffee') {
-        // Maksimal 2 orang di 2 pos depan mesin kopi 1 & 2
         const freeCm = claimFreeSpot(spots.coffeeMachines, agent.info.name, false);
         if (freeCm) {
           agent.occupiedSpot = freeCm;
@@ -510,7 +677,6 @@
           taskSpan.textContent = 'Membuat & minum kopi';
           agent.bubbleDiv.classList.add('coffee');
         } else {
-          // Jika kedua mesin kopi sudah terisi (max 2), alihkan ke kursi coffee atau meja kerja
           return setAgentState(agent, 'break_coffee');
         }
       } else if (state === 'break_coffee' || state === 'sleep_coffee') {
@@ -547,7 +713,7 @@
       const horizDist = Math.hypot(agent.mesh.position.x - dest.x, agent.mesh.position.z - dest.z);
       if (horizDist > 0.15) {
         agent.isWalking = true;
-        agent.mesh.position.y = 0; // Kaki menapak lantai saat berjalan
+        agent.mesh.position.y = 0;
         playAnim(agent, 'Walk');
       } else {
         agent.isWalking = false;
@@ -556,6 +722,61 @@
         playAnim(agent, arrivalAnim);
       }
     };
+
+    // Kirim tugas ke Make Webhook (plus fallback visual langsung di 3D)
+    document.getElementById('btn-send-task').addEventListener('click', async () => {
+      const aiName = taskAiSelect.value;
+      const rawPrompt = taskPromptInput.value.trim();
+      if (!rawPrompt) return;
+
+      const aiInfo = AI_ROSTER.find(a => a.name === aiName);
+      const agent = agents.find(a => a.info.name === aiName);
+      const shortLabel = rawPrompt.length > 26 ? rawPrompt.slice(0, 26) + '...' : rawPrompt;
+
+      autoSim = false;
+      document.getElementById('btn-auto').classList.remove('active');
+      if (agent) setAgentState(agent, 'typing_desk', shortLabel);
+
+      taskResultEl.style.display = 'block';
+      if (!MAKE_WEBHOOK_URL.startsWith('http')) {
+        taskResultEl.textContent =
+          `[Mode Visual] ${aiName} sedang mengetik tugas.\nIsi MAKE_WEBHOOK_URL di index.html agar otomatis terkirim ke Make.`;
+        return;
+      }
+
+      taskResultEl.textContent = `Mengirim perintah ke ${aiName} via Make...`;
+      try {
+        const res = await fetch(MAKE_WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ai_name: aiInfo.name,
+            row: aiInfo.row,
+            task_label: shortLabel,
+            prompt: `${aiInfo.sop}\n\nTugas: ${rawPrompt}`
+          })
+        });
+        const replyText = await res.text();
+        taskResultEl.textContent = replyText || `Tugas terkirim ke ${aiName}!`;
+      } catch (err) {
+        taskResultEl.textContent = `Gagal menghubungi Make: ${err.message}`;
+      }
+    });
+
+    // Salin SOP + Perintah untuk dipakai manual di web ChatGPT/Claude/Canva
+    document.getElementById('btn-copy-sop').addEventListener('click', async () => {
+      const aiInfo = AI_ROSTER.find(a => a.name === taskAiSelect.value);
+      const rawPrompt = taskPromptInput.value.trim() || '[Tulis perintahmu di sini]';
+      const combined = `${aiInfo.sop}\n\nTugas:\n${rawPrompt}`;
+      try {
+        await navigator.clipboard.writeText(combined);
+        taskResultEl.style.display = 'block';
+        taskResultEl.textContent = `SOP + Perintah untuk ${aiInfo.name} disalin ke clipboard!`;
+      } catch {
+        taskResultEl.style.display = 'block';
+        taskResultEl.textContent = combined;
+      }
+    });
 
     document.getElementById('btn-auto').addEventListener('click', (e) => {
       autoSim = !autoSim;
@@ -587,6 +808,28 @@
     });
     document.getElementById('btn-reset').addEventListener('click', () => controls.reset());
 
+    // Sinkronisasi otomatis dari Google Sheets setiap 5 detik
+    async function syncFromGoogleSheets() {
+      if (!SHEET_CSV_URL.startsWith('http') || agents.length === 0) return;
+      try {
+        const res = await fetch(`${SHEET_CSV_URL}&t=${Date.now()}`);
+        const text = await res.text();
+        const lines = text.trim().split('\n').slice(1);
+        lines.forEach(line => {
+          const [aiName, state, task] = line.split(',').map(s => s.replace(/^"|"$/g, '').trim());
+          const agent = agents.find(a => a.info.name.toLowerCase() === (aiName || '').toLowerCase());
+          if (agent && state && (agent.state !== state || task)) {
+            autoSim = false;
+            document.getElementById('btn-auto').classList.remove('active');
+            setAgentState(agent, state, task || null);
+          }
+        });
+      } catch (err) {
+        console.warn('Gagal sinkron Google Sheets:', err);
+      }
+    }
+    setInterval(syncFromGoogleSheets, 5000);
+
     setInterval(() => {
       if (!autoSim || agents.length === 0) return;
       const randomAgent = agents[Math.floor(Math.random() * agents.length)];
@@ -612,7 +855,7 @@
           } else {
             dir.normalize();
             agent.mesh.position.addScaledVector(dir, dt * 1.9);
-            agent.mesh.position.y = 0; // Pastikan kaki selalu di permukaan lantai saat berjalan
+            agent.mesh.position.y = 0;
             agent.mesh.rotation.y = Math.atan2(dir.x, dir.z);
           }
         }
@@ -622,32 +865,6 @@
       renderer.render(scene, camera);
       labelRenderer.render(scene, camera);
     }
-
-    const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRjELii1rDophGTDYPg7FE4K_nBuyMQNmW6UCcct9Wx2Ua_eQ5K1I0iUqCvqXw1BeAOO-HaxfiIiMeL/pubhtml';
-
-async function syncFromGoogleSheets() {
-  if (!SHEET_CSV_URL.startsWith('http') || agents.length === 0) return;
-  try {
-    const res = await fetch(`${SHEET_CSV_URL}&t=${Date.now()}`);
-    const text = await res.text();
-    const lines = text.trim().split('\n').slice(1); // Lewati header
-
-    lines.forEach(line => {
-      const [aiName, state, task] = line.split(',').map(s => s.replace(/^"|"$/g, '').trim());
-      const agent = agents.find(a => a.info.name.toLowerCase() === (aiName || '').toLowerCase());
-      if (agent && state && (agent.state !== state || task)) {
-        autoSim = false;
-        document.getElementById('btn-auto').classList.remove('active');
-        setAgentState(agent, state, task || null);
-      }
-    });
-  } catch (err) {
-    console.warn('Gagal sinkron Google Sheets:', err);
-  }
-}
-
-// Cek pembaruan status dari Google Sheets setiap 5 detik
-setInterval(syncFromGoogleSheets, 5000);
 
     init();
     animate();
