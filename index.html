@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kantor AI Hezhy</title>
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="./manifest.json">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -149,7 +151,7 @@
       gap: 7px;
       margin-bottom: 10px;
     }
-    .task-box select, .task-box textarea {
+    .task-box select, .task-box input, .task-box textarea {
       width: 100%;
       background: #0f172a;
       color: #f8fafc;
@@ -230,6 +232,7 @@
     <div class="section-title">Beri Tugas</div>
     <div class="task-box">
       <select id="task-ai-select"></select>
+      <input id="task-pin-input" type="password" placeholder="PIN Akses Make (tersimpan di browser ini)" />
       <textarea id="task-prompt-input" placeholder="Tulis perintah atau tugas untuk AI ini..."></textarea>
       <button id="btn-send-task" class="primary">Kirim Perintah</button>
       <button id="btn-copy-sop">Salin SOP + Perintah (Untuk Web AI)</button>
@@ -350,6 +353,11 @@
 
     // Isi dropdown Kirim Tugas & preview SOP
     const taskAiSelect = document.getElementById('task-ai-select');
+    const taskPinInput = document.getElementById('task-pin-input');
+    taskPinInput.value = localStorage.getItem('hezhy_ai_pin') || '';
+    taskPinInput.addEventListener('input', () => {
+      localStorage.setItem('hezhy_ai_pin', taskPinInput.value);
+    });
     const taskPromptInput = document.getElementById('task-prompt-input');
     const taskResultEl = document.getElementById('task-result');
 
@@ -898,6 +906,7 @@
           body: JSON.stringify({
             ai_name: aiInfo.name,
             row: aiInfo.row,
+            pin: taskPinInput.value.trim(),
             task_label: safeLabel,
             prompt: safePrompt
           })
@@ -1037,6 +1046,9 @@
       labelRenderer.render(scene, camera);
     }
 
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
     init();
     animate();
   </script>
